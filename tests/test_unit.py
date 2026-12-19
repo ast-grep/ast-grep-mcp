@@ -321,6 +321,19 @@ class TestRunCommand:
 
         assert result.stdout == "match ┐"
 
+    def test_scan_with_error_severity_rule_exit_code_1(self, tmp_path):
+        """`ast-grep scan` exits 1 when a `severity: error` rule matches; the JSON matches are still valid output."""
+        fake = tmp_path / "fake_ast_grep.py"
+        fake.write_text("import sys\nprint('{\"ruleId\": \"x\", \"severity\": \"error\"}')\nsys.exit(1)\n")
+        python_command = f'"{sys.executable}"' if sys.platform == "win32" else sys.executable
+        # AST_GREP_PATH may be a command prefix; run_command appends the subcommand
+        command = f'{python_command} "{fake}"' if sys.platform == "win32" else f"{python_command} {fake}"
+
+        result = run_command([command, "scan", "--inline-rules", "rule", "--json=stream"])
+
+        assert result.returncode == 1
+        assert '"severity": "error"' in result.stdout
+
     @patch("subprocess.run")
     def test_command_failure(self, mock_run):
         """Test command execution failure"""
