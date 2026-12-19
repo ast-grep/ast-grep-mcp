@@ -370,7 +370,8 @@ def run_command(args: List[str], input_text: Optional[str] = None) -> subprocess
         if not command:
             raise RuntimeError("AST_GREP_PATH must not be empty")
 
-        is_ast_grep_run = len(args) >= 2 and args[1] == "run"
+        # `scan` also exits 1 when an error-severity rule matches, with valid JSON on stdout
+        is_ast_grep_run = len(args) >= 2 and args[1] in ("run", "scan")
         args = command + args[1:]
 
         # On Windows, if ast-grep is installed via npm, it's a batch file
