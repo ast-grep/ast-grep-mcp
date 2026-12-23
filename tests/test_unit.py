@@ -11,6 +11,9 @@ import pytest
 # Add the parent directory to the path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# The search tools need a folder that exists, even when ast-grep is mocked
+PROJECT_FOLDER = os.path.dirname(os.path.abspath(__file__))
+
 
 # Mock MCPServer to disable decoration
 class MockMCPServer:
@@ -147,7 +150,7 @@ class TestFindCode:
         mock_run.return_value = mock_result
 
         result = find_code(
-            project_folder="/test/path",
+            project_folder=PROJECT_FOLDER,
             pattern="def $NAME():",
             language="python",
             output_format="text",
@@ -158,7 +161,7 @@ class TestFindCode:
         assert "def bar():" in result
         assert "file.py:1-2" in result
         assert "file.py:5-6" in result
-        mock_run.assert_called_once_with("run", ["--pattern", "def $NAME():", "--lang", "python", "--json=stream", "/test/path"])
+        mock_run.assert_called_once_with("run", ["--pattern", "def $NAME():", "--lang", "python", "--json=stream", PROJECT_FOLDER])
 
     @patch("main.run_ast_grep")
     def test_text_format_no_results(self, mock_run):
@@ -167,10 +170,10 @@ class TestFindCode:
         mock_result.stdout = ""
         mock_run.return_value = mock_result
 
-        result = find_code(project_folder="/test/path", pattern="nonexistent", output_format="text")
+        result = find_code(project_folder=PROJECT_FOLDER, pattern="nonexistent", output_format="text")
 
         assert result == "No matches found"
-        mock_run.assert_called_once_with("run", ["--pattern", "nonexistent", "--json=stream", "/test/path"])
+        mock_run.assert_called_once_with("run", ["--pattern", "nonexistent", "--json=stream", PROJECT_FOLDER])
 
     @patch("main.run_ast_grep")
     def test_text_format_with_max_results(self, mock_run):
@@ -186,7 +189,7 @@ class TestFindCode:
         mock_run.return_value = mock_result
 
         result = find_code(
-            project_folder="/test/path",
+            project_folder=PROJECT_FOLDER,
             pattern="pattern",
             max_results=2,
             output_format="text",
@@ -208,10 +211,10 @@ class TestFindCode:
         mock_result.stdout = "\n".join(json.dumps(m) for m in mock_matches)
         mock_run.return_value = mock_result
 
-        result = find_code(project_folder="/test/path", pattern="def $NAME():", output_format="json")
+        result = find_code(project_folder=PROJECT_FOLDER, pattern="def $NAME():", output_format="json")
 
         assert result == mock_matches
-        mock_run.assert_called_once_with("run", ["--pattern", "def $NAME():", "--json=stream", "/test/path"])
+        mock_run.assert_called_once_with("run", ["--pattern", "def $NAME():", "--json=stream", PROJECT_FOLDER])
 
     @patch("main.run_ast_grep")
     def test_json_format_with_max_results(self, mock_run):
@@ -222,7 +225,7 @@ class TestFindCode:
         mock_run.return_value = mock_result
 
         result = find_code(
-            project_folder="/test/path",
+            project_folder=PROJECT_FOLDER,
             pattern="pattern",
             max_results=2,
             output_format="json",
@@ -235,7 +238,7 @@ class TestFindCode:
     def test_invalid_output_format(self):
         """Test with invalid output format"""
         with pytest.raises(ValueError, match="Invalid output_format"):
-            find_code(project_folder="/test/path", pattern="pattern", output_format="invalid")
+            find_code(project_folder=PROJECT_FOLDER, pattern="pattern", output_format="invalid")
 
 
 class TestFindCodeByRule:
@@ -258,14 +261,14 @@ rule:
   pattern: 'class $NAME'
 """
 
-        result = find_code_by_rule(project_folder="/test/path", yaml=yaml_rule, output_format="text")
+        result = find_code_by_rule(project_folder=PROJECT_FOLDER, yaml=yaml_rule, output_format="text")
 
         assert "Found 2 matches:" in result
         assert "class Foo:" in result
         assert "class Bar:" in result
         assert "file.py:1-2" in result
         assert "file.py:10-11" in result
-        mock_run.assert_called_once_with("scan", ["--inline-rules", yaml_rule, "--json=stream", "/test/path"])
+        mock_run.assert_called_once_with("scan", ["--inline-rules", yaml_rule, "--json=stream", PROJECT_FOLDER])
 
     @patch("main.run_ast_grep")
     def test_json_format(self, mock_run):
@@ -281,10 +284,25 @@ rule:
   pattern: 'class $NAME'
 """
 
-        result = find_code_by_rule(project_folder="/test/path", yaml=yaml_rule, output_format="json")
+        result = find_code_by_rule(project_folder=PROJECT_FOLDER, yaml=yaml_rule, output_format="json")
 
         assert result == mock_matches
-        mock_run.assert_called_once_with("scan", ["--inline-rules", yaml_rule, "--json=stream", "/test/path"])
+        mock_run.assert_called_once_with("scan", ["--inline-rules", yaml_rule, "--json=stream", PROJECT_FOLDER])
+
+
+class TestMissingProjectFolder:
+    """A folder that does not exist must not look like a search without matches"""
+
+    @pytest.mark.parametrize("tool, query", [(find_code, "pattern"), (find_code_by_rule, "yaml")])
+    @patch("main.run_ast_grep")
+    def test_missing_folder(self, mock_run, tmp_path, tool, query):
+        missing = str(tmp_path / "missing")
+
+        with pytest.raises(main.ToolError, match="does not exist") as error:
+            tool(project_folder=missing, output_format="text", **{query: "query"})
+
+        assert missing in str(error.value)
+        mock_run.assert_not_called()
 
 
 class TestRunCommand:
