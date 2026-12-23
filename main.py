@@ -9,6 +9,7 @@ from typing import Any, List, Literal, Optional
 
 import yaml
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 
@@ -187,6 +188,9 @@ def register_mcp_tools() -> None:
         """
         if output_format not in ["text", "json"]:
             raise ValueError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
+        # ast-grep does not reliably fail on a missing path, so it would read as no matches
+        if not os.path.exists(project_folder):
+            raise ToolError(f"project_folder does not exist or is not accessible: {project_folder}")
 
         args = ["--pattern", pattern]
         if language:
@@ -247,6 +251,9 @@ def register_mcp_tools() -> None:
         """
         if output_format not in ["text", "json"]:
             raise ValueError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
+        # ast-grep does not reliably fail on a missing path, so it would read as no matches
+        if not os.path.exists(project_folder):
+            raise ToolError(f"project_folder does not exist or is not accessible: {project_folder}")
 
         args = ["--inline-rules", yaml]
 

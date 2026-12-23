@@ -290,6 +290,21 @@ rule:
         mock_run.assert_called_once_with("scan", ["--inline-rules", yaml_rule, "--json=stream", PROJECT_FOLDER])
 
 
+class TestMissingProjectFolder:
+    """A folder that does not exist must not look like a search without matches"""
+
+    @pytest.mark.parametrize("tool, query", [(find_code, "pattern"), (find_code_by_rule, "yaml")])
+    @patch("main.run_ast_grep")
+    def test_missing_folder(self, mock_run, tmp_path, tool, query):
+        missing = str(tmp_path / "missing")
+
+        with pytest.raises(main.ToolError, match="does not exist") as error:
+            tool(project_folder=missing, output_format="text", **{query: "query"})
+
+        assert missing in str(error.value)
+        mock_run.assert_not_called()
+
+
 class TestRunCommand:
     """Test the run_command function"""
 
