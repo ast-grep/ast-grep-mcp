@@ -141,7 +141,7 @@ def register_mcp_tools() -> None:
         result = run_ast_grep("scan", ["--inline-rules", yaml, "--json", "--stdin"], input_text=code)
         matches = json.loads(result.stdout.strip())
         if not matches:
-            raise ValueError("No matches found for the given code and rule. Try adding `stopBy: end` to your inside/has rule.")
+            raise ToolError("No matches found for the given code and rule. Try adding `stopBy: end` to your inside/has rule.")
         return matches  # type: ignore[no-any-return]
 
     @mcp.tool()
@@ -187,7 +187,7 @@ def register_mcp_tools() -> None:
           find_code(pattern="class $NAME", output_format="json")  # Returns JSON with metadata
         """
         if output_format not in ["text", "json"]:
-            raise ValueError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
+            raise ToolError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
 
         args = ["--pattern", pattern]
         if language:
@@ -247,7 +247,7 @@ def register_mcp_tools() -> None:
           find_code_by_rule(yaml="...", output_format="json")  # For full metadata
         """
         if output_format not in ["text", "json"]:
-            raise ValueError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
+            raise ToolError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
 
         args = ["--inline-rules", yaml]
 

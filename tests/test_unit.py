@@ -128,7 +128,7 @@ rule:
 """
         code = "def foo(): pass"
 
-        with pytest.raises(ValueError, match="No matches found"):
+        with pytest.raises(main.ToolError, match="No matches found"):
             match_code_rule(code, yaml_rule)
 
 
@@ -234,7 +234,7 @@ class TestFindCode:
 
     def test_invalid_output_format(self):
         """Test with invalid output format"""
-        with pytest.raises(ValueError, match="Invalid output_format"):
+        with pytest.raises(main.ToolError, match="Invalid output_format"):
             find_code(project_folder="/test/path", pattern="pattern", output_format="invalid")
 
 
