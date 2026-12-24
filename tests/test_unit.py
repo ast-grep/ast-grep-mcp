@@ -339,7 +339,7 @@ class TestRunCommand:
         """Test command execution failure"""
         mock_run.side_effect = subprocess.CalledProcessError(1, ["false"], stderr="error message")
 
-        with pytest.raises(Exception, match="failed with exit code 1"):
+        with pytest.raises(main.ToolError, match="failed with exit code 1"):
             run_command(["false"])
 
     @patch("subprocess.run")
@@ -347,7 +347,7 @@ class TestRunCommand:
         """Test when command is not found"""
         mock_run.side_effect = FileNotFoundError()
 
-        with pytest.raises(RuntimeError, match="not found"):
+        with pytest.raises(main.ToolError, match="not found"):
             run_command(["nonexistent"])
 
     @patch("subprocess.run")
@@ -380,7 +380,7 @@ class TestRunCommand:
 
     def test_invalid_command_prefix(self):
         """Test malformed quoting produces a configuration error."""
-        with pytest.raises(RuntimeError, match="Invalid command in AST_GREP_PATH"):
+        with pytest.raises(main.ToolError, match="Invalid command in AST_GREP_PATH"):
             run_command(['"unterminated', "scan"])
 
 

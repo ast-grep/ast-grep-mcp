@@ -9,6 +9,7 @@ from typing import Any, List, Literal, Optional
 
 import yaml
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 
@@ -368,7 +369,7 @@ def run_command(args: List[str], input_text: Optional[str] = None) -> subprocess
             # expects the executable token itself without them.
             command = [part[1:-1] if len(part) >= 2 and part[0] == part[-1] == '"' else part for part in command]
         if not command:
-            raise RuntimeError("AST_GREP_PATH must not be empty")
+            raise ToolError("AST_GREP_PATH must not be empty")
 
         # `scan` also exits 1 when an error-severity rule matches, with valid JSON on stdout
         is_ast_grep_run = len(args) >= 2 and args[1] in ("run", "scan")
@@ -407,18 +408,18 @@ def run_command(args: List[str], input_text: Optional[str] = None) -> subprocess
             # For all other non-zero exit codes, raise an error
             stderr_msg = result.stderr.strip() if result.stderr else "(no error output)"
             error_msg = f"Command {args} failed with exit code {result.returncode}: {stderr_msg}"
-            raise RuntimeError(error_msg)
+            raise ToolError(error_msg)
 
         return result
     except subprocess.CalledProcessError as e:
         stderr_msg = e.stderr.strip() if e.stderr else "(no error output)"
         error_msg = f"Command {e.cmd} failed with exit code {e.returncode}: {stderr_msg}"
-        raise RuntimeError(error_msg) from e
+        raise ToolError(error_msg) from e
     except FileNotFoundError as e:
         error_msg = f"Command '{args[0]}' not found. Please ensure {args[0]} is installed and in PATH."
-        raise RuntimeError(error_msg) from e
+        raise ToolError(error_msg) from e
     except ValueError as e:
-        raise RuntimeError(f"Invalid command in AST_GREP_PATH: {e}") from e
+        raise ToolError(f"Invalid command in AST_GREP_PATH: {e}") from e
 
 
 def run_ast_grep(command: str, args: List[str], input_text: Optional[str] = None) -> subprocess.CompletedProcess:
