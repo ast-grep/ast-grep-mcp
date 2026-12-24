@@ -9,6 +9,7 @@ from typing import Any, List, Literal, Optional
 
 import yaml
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 
@@ -140,7 +141,7 @@ def register_mcp_tools() -> None:
         result = run_ast_grep("scan", ["--inline-rules", yaml, "--json", "--stdin"], input_text=code)
         matches = json.loads(result.stdout.strip())
         if not matches:
-            raise ValueError("No matches found for the given code and rule. Try adding `stopBy: end` to your inside/has rule.")
+            raise ToolError("No matches found for the given code and rule. Try adding `stopBy: end` to your inside/has rule.")
         return matches  # type: ignore[no-any-return]
 
     @mcp.tool()
@@ -186,7 +187,7 @@ def register_mcp_tools() -> None:
           find_code(pattern="class $NAME", output_format="json")  # Returns JSON with metadata
         """
         if output_format not in ["text", "json"]:
-            raise ValueError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
+            raise ToolError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
 
         args = ["--pattern", pattern]
         if language:
@@ -246,7 +247,7 @@ def register_mcp_tools() -> None:
           find_code_by_rule(yaml="...", output_format="json")  # For full metadata
         """
         if output_format not in ["text", "json"]:
-            raise ValueError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
+            raise ToolError(f"Invalid output_format: {output_format}. Must be 'text' or 'json'.")
 
         args = ["--inline-rules", yaml]
 
@@ -368,7 +369,7 @@ def run_command(args: List[str], input_text: Optional[str] = None) -> subprocess
             # expects the executable token itself without them.
             command = [part[1:-1] if len(part) >= 2 and part[0] == part[-1] == '"' else part for part in command]
         if not command:
-            raise RuntimeError("AST_GREP_PATH must not be empty")
+            raise ToolError("AST_GREP_PATH must not be empty")
 
         # `scan` also exits 1 when an error-severity rule matches, with valid JSON on stdout
         is_ast_grep_run = len(args) >= 2 and args[1] in ("run", "scan")
@@ -407,18 +408,18 @@ def run_command(args: List[str], input_text: Optional[str] = None) -> subprocess
             # For all other non-zero exit codes, raise an error
             stderr_msg = result.stderr.strip() if result.stderr else "(no error output)"
             error_msg = f"Command {args} failed with exit code {result.returncode}: {stderr_msg}"
-            raise RuntimeError(error_msg)
+            raise ToolError(error_msg)
 
         return result
     except subprocess.CalledProcessError as e:
         stderr_msg = e.stderr.strip() if e.stderr else "(no error output)"
         error_msg = f"Command {e.cmd} failed with exit code {e.returncode}: {stderr_msg}"
-        raise RuntimeError(error_msg) from e
+        raise ToolError(error_msg) from e
     except FileNotFoundError as e:
         error_msg = f"Command '{args[0]}' not found. Please ensure {args[0]} is installed and in PATH."
-        raise RuntimeError(error_msg) from e
+        raise ToolError(error_msg) from e
     except ValueError as e:
-        raise RuntimeError(f"Invalid command in AST_GREP_PATH: {e}") from e
+        raise ToolError(f"Invalid command in AST_GREP_PATH: {e}") from e
 
 
 def run_ast_grep(command: str, args: List[str], input_text: Optional[str] = None) -> subprocess.CompletedProcess:
